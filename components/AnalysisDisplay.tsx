@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { AnalysisResult } from '../types';
+import { translateAnalysis } from '../services/geminiService';
+import { 
+  FileText, 
+  Languages, 
+  BookOpen, 
+  Scale, 
+  AlertTriangle, 
+  XCircle, 
+  CheckCircle2, 
+  ChevronRight,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldQuestion,
+  Loader2,
+  Globe
+} from 'lucide-react';
+
+interface AnalysisDisplayProps {
+  result: AnalysisResult;
+  onReset: () => void;
+}
+
+const SUPPORTED_LANGUAGES = [
+  { code: 'English', label: 'English', native: 'English' },
+  { code: 'Hindi', label: 'Hindi', native: 'हिंदी' },
+  { code: 'Tamil', label: 'Tamil', native: 'தமிழ்' },
+  { code: 'Telugu', label: 'Telugu', native: 'తెలుగు' },
+  { code: 'Marathi', label: 'Marathi', native: 'మరాఠీ' },
+  { code: 'Kannada', label: 'Kannada', native: 'ಕನ್ನಡ' },
+  { code: 'Malayalam', label: 'Malayalam', native: 'മലയാളം' },
+  { code: 'Bengali', label: 'Bengali', native: 'বাংলা' },
+  { code: 'Gujarati', label: 'Gujarati', native: 'ગુજરાતી' },
+  { code: 'Punjabi', label: 'Punjabi', native: 'ਪੰਜਾਬੀ' },
+];
+
+export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ result: initialResult, onReset }) => {
+  const [currentResult, setCurrentResult] = useState<AnalysisResult>(initialResult);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [selectedLang, setSelectedLang] = useState(initialResult.language || 'English');
+
+  const handleTranslate = async (targetLang: string) => {
+    if (targetLang === selectedLang) return;
+    
+    setIsTranslating(true);
+    try {
+      const translated = await translateAnalysis(initialResult, targetLang);
+      setCurrentResult(translated);
+      setSelectedLang(targetLang);
+    } catch (error) {
+      alert("Translation failed. Please try again.");
+      console.error(error);
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const getAuthenticityColor = (status: string) => {
+    switch(status) {
+      case 'Original': return 'bg-green-50 border-green-200 text-green-800';
+      case 'Fake': return 'bg-red-50 border-red-200 text-red-800';
+      case 'Suspicious': return 'bg-orange-50 border-orange-200 text-orange-800';
+      default: return 'bg-slate-50 border-slate-200 text-slate-800';
+    }
+  };
+
+  const getAuthenticityIcon = (status: string) => {
+    switch(status) {
+      case 'Original': return <ShieldCheck className="w-8 h-8 text-green-600" />;
+      case 'Fake': return <ShieldAlert className="w-8 h-8 text-red-600" />;
+      case 'Suspicious': return <ShieldAlert className="w-8 h-8 text-orange-600" />;
+      default: return <ShieldQuestion className="w-8 h-8 text-slate-400" />;
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in relative">
+      
+      {/* Language Selector Sticky Bar */}
+      <div className="sticky top-20 z-40 bg-white/80 backdrop-blur-md border border-slate-200 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2 px-3 py-1">
+            <Globe className="w-4 h-4 text-indigo-600" />
+            <span className="text-sm font-semibold text-slate-700">Display Language:</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+            {SUPPORTED_LANGUAGES.map((lang) => (
+                <button
+                    key={lang.code}
+                    onClick={() => handleTranslate(lang.code)}
+                    disabled={isTranslating}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex flex-col items-center min-w-[70px]
+                        ${selectedLang === lang.code 
+                            ? 'bg-indigo-600 text-white shadow-md' 
+                            : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
+                        } ${isTranslating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                    <span>{lang.native}</span>
+                    <span className="text-[10px] opacity-70 uppercase">{lang.label}</span>
+                </button>
+            ))}
+        </div>
+      </div>
+
+      {isTranslating && (
+        <div className="absolute inset-0 z-50 bg-white/60 backdrop-blur-[2px] rounded-2xl flex flex-col items-center justify-center">
+            <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mb-4" />
+            <p className="text-indigo-900 font-bold text-lg">Translating report to {selectedLang}...</p>
+        </div>
+      )}
+
+      {/* 1. Document Details & Header */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">Analysis Report</h2>
+            <p className="text-slate-500">Generated by Document Analyser AI</p>
+          </div>
+          <div className="flex gap-3">
+             <div className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg text-sm font-medium flex items-center gap-2 border border-indigo-100">
+                <FileText className="w-4 h-4" />
+                {currentResult.documentType}
+             </div>
+             <div className="px-4 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-sm font-medium flex items-center gap-2 border border-emerald-100">
+                <Languages className="w-4 h-4" />
+                {currentResult.language}
+             </div>
+          </div>
+        </div>
+
+        {/* AUTHENTICITY CHECK BANNER */}
+        <div className={`rounded-xl p-6 border mb-6 ${getAuthenticityColor(currentResult.authenticityCheck.status)}`}>
+            <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                    {getAuthenticityIcon(currentResult.authenticityCheck.status)}
+                </div>
+                <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                        <h3 className="text-lg font-bold uppercase tracking-wide">
+                            {currentResult.authenticityCheck.status}
+                        </h3>
+                        <span className="text-xs font-mono px-2 py-0.5 bg-white/50 rounded-full border border-black/5">
+                            Confidence: {currentResult.authenticityCheck.confidenceScore}%
+                        </span>
+                    </div>
+                    <p className="text-sm font-medium mb-3 opacity-90">
+                        {currentResult.authenticityCheck.reasoning}
+                    </p>
+                    {currentResult.authenticityCheck.indicators.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                            {currentResult.authenticityCheck.indicators.map((indicator, idx) => (
+                                <span key={idx} className="text-xs px-2 py-1 bg-white/60 rounded-md border border-black/5 font-semibold">
+                                    {indicator}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+
+        <div className="bg-slate-50 rounded-xl p-6 border border-slate-100">
+            <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Simple Summary</h3>
+            <p className="text-slate-800 leading-relaxed text-lg">
+                {currentResult.summary}
+            </p>
+        </div>
+      </div>
+
+      {/* 2. Key Legal Clauses */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="bg-indigo-900 px-6 py-4 flex items-center gap-3">
+            <Scale className="text-white w-5 h-5" />
+            <h3 className="text-white font-semibold text-lg">Key Legal Clauses</h3>
+        </div>
+        <div className="divide-y divide-slate-100">
+            {currentResult.clauses.map((clause, idx) => (
+                <div key={idx} className="p-6 hover:bg-slate-50 transition">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                        <div className="flex items-center gap-2">
+                            <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold font-mono">
+                                {clause.clauseNumber || `#${idx + 1}`}
+                            </span>
+                            <h4 className="font-semibold text-slate-900">{clause.title}</h4>
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded-full font-medium border
+                            ${clause.importance === 'High' ? 'bg-red-50 text-red-700 border-red-200' : 
+                              clause.importance === 'Medium' ? 'bg-amber-50 text-amber-700 border-amber-200' : 
+                              'bg-green-50 text-green-700 border-green-200'}`}>
+                            {clause.importance} Priority
+                        </span>
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-4 mt-3">
+                        <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                            <p className="text-xs text-slate-400 uppercase mb-1">Original Text</p>
+                            <p className="text-slate-600 text-sm italic font-serif">"{clause.originalText}"</p>
+                        </div>
+                        <div className="bg-indigo-50/50 p-3 rounded-lg border border-indigo-50">
+                            <p className="text-xs text-indigo-400 uppercase mb-1">Simplified Meaning</p>
+                            <p className="text-slate-800 text-sm">{clause.explanation}</p>
+                        </div>
+                    </div>
+                </div>
+            ))}
+        </div>
+      </div>
+
+      {/* 3. Obligations & Penalties (Side by Side) */}
+      <div className="grid md:grid-cols-2 gap-8">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div className="bg-amber-500 px-6 py-4 flex items-center gap-3 text-white">
+                <AlertTriangle className="w-5 h-5" />
+                <h3 className="font-semibold text-lg">Important Obligations</h3>
+            </div>
+            <div className="p-6 flex-1">
+                <ul className="space-y-3">
+                    {currentResult.obligations.map((item, i) => (
+                        <li key={i} className="flex items-start gap-3 text-slate-700 text-sm">
+                            <ChevronRight className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div className="bg-red-500 px-6 py-4 flex items-center gap-3 text-white">
+                <XCircle className="w-5 h-5" />
+                <h3 className="font-semibold text-lg">Penalties & Risks</h3>
+            </div>
+            <div className="p-6 flex-1">
+                {currentResult.penalties.length > 0 ? (
+                    <ul className="space-y-3">
+                        {currentResult.penalties.map((item, i) => (
+                            <li key={i} className="flex items-start gap-3 text-slate-700 text-sm">
+                                <ChevronRight className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                <span>{item}</span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="text-slate-500 italic">No specific penalties detected in this section.</p>
+                )}
+            </div>
+        </div>
+      </div>
+
+      {/* 4. Terms & Next Steps (Side by Side) */}
+      <div className="grid md:grid-cols-2 gap-8">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div className="bg-indigo-600 px-6 py-4 flex items-center gap-3 text-white">
+                <BookOpen className="w-5 h-5" />
+                <h3 className="font-semibold text-lg">Legal Terms Dictionary</h3>
+            </div>
+            <div className="p-6 flex-1">
+                <dl className="space-y-4">
+                    {currentResult.legalTerms.map((term, i) => (
+                        <div key={i} className="pb-4 border-b border-slate-100 last:border-0 last:pb-0">
+                            <dt className="font-semibold text-indigo-900 text-sm mb-1">{term.term}</dt>
+                            <dd className="text-slate-600 text-sm">{term.definition}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div className="bg-emerald-600 px-6 py-4 flex items-center gap-3 text-white">
+                <CheckCircle2 className="w-5 h-5" />
+                <h3 className="font-semibold text-lg">What You Should Do</h3>
+            </div>
+            <div className="p-6 bg-emerald-50/30 flex-1">
+                 <ul className="space-y-3">
+                    {currentResult.nextSteps.map((item, i) => (
+                        <li key={i} className="flex gap-3 text-slate-800 text-sm font-medium">
+                            <div className="bg-emerald-100 p-1 rounded-full text-emerald-600 h-fit mt-0.5">
+                                <CheckCircle2 className="w-3 h-3" />
+                            </div>
+                            <span>{item}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </div>
+      </div>
+
+      <div className="flex justify-center pt-8 pb-12">
+        <button 
+            onClick={onReset}
+            className="px-8 py-3 bg-white text-slate-600 font-medium rounded-xl shadow-sm border border-slate-200 hover:bg-slate-50 hover:text-indigo-600 transition flex items-center gap-2"
+        >
+            Analyze Another Document
+        </button>
+      </div>
+
+    </div>
+  );
+};
